@@ -1,0 +1,9 @@
+# Never commit real keystore / secret material
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+
+.DS_Store

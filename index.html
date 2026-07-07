@@ -1,0 +1,518 @@
+<title>WSO2 Cipher Tool Password Decryptor</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1a1d23;
+    --muted: #6b7280;
+    --border: #e2e5ea;
+    --accent: #ff7300;
+    --accent-dark: #cc5c00;
+    --ok-bg: #eafaf0;
+    --ok-border: #37b06a;
+    --err-bg: #fdecec;
+    --err-border: #d94b4b;
+    --mono: "SF Mono", "Fira Code", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181d;
+      --card: #1f2229;
+      --text: #ecedee;
+      --muted: #9aa1ac;
+      --border: #2e323b;
+      --ok-bg: #103824;
+      --ok-border: #37b06a;
+      --err-bg: #3a1414;
+      --err-border: #d94b4b;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16181d; --card: #1f2229; --text: #ecedee; --muted: #9aa1ac;
+    --border: #2e323b; --ok-bg: #103824; --ok-border: #37b06a; --err-bg: #3a1414; --err-border: #d94b4b;
+  }
+  :root[data-theme="light"] {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1a1d23; --muted: #6b7280;
+    --border: #e2e5ea; --ok-bg: #eafaf0; --ok-border: #37b06a; --err-bg: #fdecec; --err-border: #d94b4b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 32px 16px 80px;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 24px; line-height: 1.5; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .field { margin-bottom: 16px; }
+  .field:last-child { margin-bottom: 0; }
+  input[type="text"], input[type="password"], textarea, select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 14px;
+    color: var(--text);
+    font-family: var(--mono);
+  }
+  textarea { resize: vertical; min-height: 72px; line-height: 1.4; }
+  input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .row { display: flex; gap: 12px; }
+  .row > .field { flex: 1; }
+  .filebox {
+    border: 1.5px dashed var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+    cursor: pointer;
+    font-size: 13.5px;
+    color: var(--muted);
+    transition: border-color 0.15s;
+  }
+  .filebox:hover { border-color: var(--accent); }
+  .filebox.has-file { color: var(--text); border-style: solid; }
+  .filebox input { display: none; }
+  button {
+    width: 100%;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 14.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button:hover:not(:disabled) { background: var(--accent-dark); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .result {
+    border-radius: 8px;
+    padding: 14px;
+    font-family: var(--mono);
+    font-size: 14px;
+    word-break: break-all;
+    white-space: pre-wrap;
+    margin-top: 4px;
+  }
+  .result.ok { background: var(--ok-bg); border: 1px solid var(--ok-border); }
+  .result.err { background: var(--err-bg); border: 1px solid var(--err-border); }
+  .result-row { display: flex; gap: 8px; align-items: flex-start; }
+  .result-row .result { flex: 1; }
+  .copy-btn {
+    width: auto;
+    flex-shrink: 0;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    padding: 8px 12px;
+    margin-top: 4px;
+  }
+  .copy-btn:hover:not(:disabled) { background: var(--border); }
+  .note {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.5;
+    margin-top: 14px;
+  }
+  .note svg { vertical-align: -2px; margin-right: 4px; }
+  details summary {
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+</style>
+
+<div class="wrap">
+  <h1>WSO2 Cipher Tool Password Decryptor</h1>
+  <p class="sub">
+    Decrypts a WSO2 cipher-tool encrypted secret using the private key stored in a
+    <code>wso2carbon.jks</code> keystore. All parsing and RSA decryption happens
+    locally in your browser — the keystore file, passwords, and ciphertext are never
+    uploaded anywhere.
+  </p>
+
+  <div class="card">
+    <div class="field">
+      <label for="fileInput">Keystore file (.jks)</label>
+      <div class="filebox" id="fileBox">
+        <input type="file" id="fileInput" accept=".jks,.keystore" />
+        <span id="fileLabel">Click to choose wso2carbon.jks</span>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="storePass">Keystore password</label>
+        <input type="password" id="storePass" value="wso2carbon" />
+      </div>
+      <div class="field">
+        <label for="keyPass">Key password</label>
+        <input type="password" id="keyPass" value="wso2carbon" />
+      </div>
+      <div class="field">
+        <label for="alias">Key alias</label>
+        <input type="text" id="alias" value="wso2carbon" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="cipherText">Encrypted password (base64)</label>
+      <textarea id="cipherText" placeholder="Paste the encrypted value, e.g. AQ8k3f...=="></textarea>
+    </div>
+
+    <div class="field">
+      <label for="padding">Padding scheme</label>
+      <select id="padding">
+        <option value="auto">Auto-detect (try both)</option>
+        <option value="pkcs1">RSA / PKCS1v1.5 (classic WSO2 cipher-tool default)</option>
+        <option value="oaep">RSA-OAEP with SHA-1 (newer WSO2 default)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <button id="decryptBtn">Decrypt</button>
+    </div>
+  </div>
+
+  <div id="resultCard" class="card" style="display:none;">
+    <label>Result</label>
+    <div class="result-row">
+      <div id="resultBox" class="result"></div>
+    </div>
+    <button id="copyBtn" class="copy-btn" style="display:none;">Copy plaintext</button>
+  </div>
+
+  <details>
+    <summary>How this works / troubleshooting</summary>
+    <div class="note">
+      This tool reads the raw JKS binary format, decrypts the private key entry using
+      Java's proprietary key-protection algorithm (SHA-1 keystream derived from the key
+      password), then uses that RSA private key to decrypt the ciphertext with the
+      Web Crypto API's BigInt-based modular exponentiation.<br><br>
+      • <strong>"Wrong password / integrity check failed"</strong> — the keystore or key
+      password is incorrect, or the alias doesn't match a private key entry in this file.<br>
+      • <strong>"This doesn't look like a JKS file"</strong> — the file is likely PKCS12
+      format instead (common with Java 9+ generated keystores). Convert it first:
+      <code>keytool -importkeystore -srckeystore wso2carbon.jks -destkeystore wso2carbon.jks -deststoretype JKS</code><br>
+      • If the decrypted text looks like garbage, try switching the padding scheme manually —
+      older WSO2 versions default to PKCS1v1.5, some newer ones use OAEP with SHA-1.
+    </div>
+  </details>
+</div>
+
+<script>
+(function () {
+  const fileInput = document.getElementById('fileInput');
+  const fileBox = document.getElementById('fileBox');
+  const fileLabel = document.getElementById('fileLabel');
+  const decryptBtn = document.getElementById('decryptBtn');
+  const resultCard = document.getElementById('resultCard');
+  const resultBox = document.getElementById('resultBox');
+  const copyBtn = document.getElementById('copyBtn');
+
+  let jksBytes = null;
+
+  fileBox.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files[0];
+    if (!f) return;
+    jksBytes = new Uint8Array(await f.arrayBuffer());
+    fileLabel.textContent = f.name + ' (' + jksBytes.length + ' bytes)';
+    fileBox.classList.add('has-file');
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(resultBox.textContent);
+    copyBtn.textContent = 'Copied!';
+    setTimeout(() => (copyBtn.textContent = 'Copy plaintext'), 1200);
+  });
+
+  // ---------- byte helpers ----------
+  function concatU8(list) {
+    const total = list.reduce((s, a) => s + a.length, 0);
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const a of list) { out.set(a, off); off += a.length; }
+    return out;
+  }
+  function readU32(buf, off) {
+    return (buf[off] << 24 | buf[off+1] << 16 | buf[off+2] << 8 | buf[off+3]) >>> 0;
+  }
+  function readU16(buf, off) { return (buf[off] << 8 | buf[off+1]) >>> 0; }
+  function utf8Slice(buf, start, end) { return new TextDecoder('utf-8').decode(buf.slice(start, end)); }
+  function utf16be(str) {
+    const out = new Uint8Array(str.length * 2);
+    for (let i = 0; i < str.length; i++) {
+      const code = str.charCodeAt(i);
+      out[i*2] = (code >> 8) & 0xff;
+      out[i*2+1] = code & 0xff;
+    }
+    return out;
+  }
+  async function sha1(buf) { return new Uint8Array(await crypto.subtle.digest('SHA-1', buf)); }
+  function bufToBigInt(buf) {
+    if (buf.length === 0) return 0n;
+    let hex = '';
+    for (const b of buf) hex += b.toString(16).padStart(2, '0');
+    return BigInt('0x' + hex);
+  }
+  function bigIntToBuf(n, len) {
+    let hex = n.toString(16);
+    if (hex.length % 2) hex = '0' + hex;
+    const full = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < full.length; i++) full[i] = parseInt(hex.substr(i*2, 2), 16);
+    if (full.length === len) return full;
+    if (full.length < len) { const out = new Uint8Array(len); out.set(full, len - full.length); return out; }
+    return full.slice(full.length - len);
+  }
+  function base64ToBytes(b64) {
+    const bin = atob(b64.replace(/\s+/g, ''));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  // ---------- JKS parsing ----------
+  function parseJks(buf) {
+    let off = 0;
+    const magic = readU32(buf, off); off += 4;
+    if (magic !== 0xFEEDFEED) throw new Error('NOT_JKS');
+    off += 4; // version
+    const count = readU32(buf, off); off += 4;
+    const entries = [];
+    for (let i = 0; i < count; i++) {
+      const tag = readU32(buf, off); off += 4;
+      const aliasLen = readU16(buf, off); off += 2;
+      const alias = utf8Slice(buf, off, off + aliasLen); off += aliasLen;
+      off += 8; // timestamp
+      if (tag === 1) {
+        const keyLen = readU32(buf, off); off += 4;
+        const encryptedKey = buf.slice(off, off + keyLen); off += keyLen;
+        const chainLen = readU32(buf, off); off += 4;
+        for (let c = 0; c < chainLen; c++) {
+          const certTypeLen = readU16(buf, off); off += 2;
+          off += certTypeLen;
+          const certLen = readU32(buf, off); off += 4;
+          off += certLen;
+        }
+        entries.push({ tag, alias, encryptedKey });
+      } else if (tag === 2) {
+        const certTypeLen = readU16(buf, off); off += 2;
+        off += certTypeLen;
+        const certLen = readU32(buf, off); off += 4;
+        off += certLen;
+        entries.push({ tag, alias });
+      } else {
+        throw new Error('Unknown JKS entry tag ' + tag);
+      }
+    }
+    return entries;
+  }
+
+  function derReadLength(buf, off) {
+    let b = buf[off]; off += 1;
+    if ((b & 0x80) === 0) return { len: b, off };
+    const n = b & 0x7f;
+    let len = 0;
+    for (let i = 0; i < n; i++) { len = (len << 8) | buf[off]; off += 1; }
+    return { len, off };
+  }
+  function derReadTLV(buf, off) {
+    const tag = buf[off]; off += 1;
+    const { len, off: off2 } = derReadLength(buf, off);
+    return { tag, len, valStart: off2, valEnd: off2 + len, nextOff: off2 + len };
+  }
+  function extractEncryptedPrivateKeyInfo(buf) {
+    const outer = derReadTLV(buf, 0);
+    let off = outer.valStart;
+    const algo = derReadTLV(buf, off); off = algo.nextOff;
+    const octet = derReadTLV(buf, off);
+    return buf.slice(octet.valStart, octet.valEnd);
+  }
+
+  async function jksDecryptPrivateKey(encryptedData, passwordUtf16be) {
+    const SALT_LEN = 20, DIGEST_LEN = 20;
+    const salt = encryptedData.slice(0, SALT_LEN);
+    const encKeyLen = encryptedData.length - SALT_LEN - DIGEST_LEN;
+    const encryptedKey = encryptedData.slice(SALT_LEN, SALT_LEN + encKeyLen);
+    const checkDigest = encryptedData.slice(SALT_LEN + encKeyLen);
+
+    const numRounds = Math.ceil(encKeyLen / DIGEST_LEN);
+    const xorKey = new Uint8Array(numRounds * DIGEST_LEN);
+    let prev = salt;
+    for (let i = 0; i < numRounds; i++) {
+      const digest = await sha1(concatU8([passwordUtf16be, prev]));
+      xorKey.set(digest, i * DIGEST_LEN);
+      prev = digest;
+    }
+    const plainKey = new Uint8Array(encKeyLen);
+    for (let i = 0; i < encKeyLen; i++) plainKey[i] = encryptedKey[i] ^ xorKey[i];
+
+    const check = await sha1(concatU8([passwordUtf16be, plainKey]));
+    let ok = check.length === checkDigest.length;
+    if (ok) for (let i = 0; i < check.length; i++) if (check[i] !== checkDigest[i]) { ok = false; break; }
+    if (!ok) throw new Error('BAD_PASSWORD');
+    return plainKey;
+  }
+
+  function parsePkcs8RsaPrivateKey(pkcs8) {
+    const outer = derReadTLV(pkcs8, 0);
+    let off = outer.valStart;
+    const version = derReadTLV(pkcs8, off); off = version.nextOff;
+    const algo = derReadTLV(pkcs8, off); off = algo.nextOff;
+    const octet = derReadTLV(pkcs8, off);
+    const rsaKeyDer = pkcs8.slice(octet.valStart, octet.valEnd);
+
+    const seq = derReadTLV(rsaKeyDer, 0);
+    off = seq.valStart;
+    const ver = derReadTLV(rsaKeyDer, off); off = ver.nextOff;
+    const nTlv = derReadTLV(rsaKeyDer, off); off = nTlv.nextOff;
+    const eTlv = derReadTLV(rsaKeyDer, off); off = eTlv.nextOff;
+    const dTlv = derReadTLV(rsaKeyDer, off);
+
+    const nBytes = rsaKeyDer.slice(nTlv.valStart, nTlv.valEnd);
+    const n = bufToBigInt(nBytes);
+    const d = bufToBigInt(rsaKeyDer.slice(dTlv.valStart, dTlv.valEnd));
+    let modLen = nBytes.length;
+    if (nBytes[0] === 0x00) modLen -= 1;
+    return { n, d, modLen };
+  }
+
+  function modPow(base, exp, mod) {
+    let result = 1n;
+    base = base % mod;
+    while (exp > 0n) {
+      if (exp & 1n) result = (result * base) % mod;
+      exp >>= 1n;
+      base = (base * base) % mod;
+    }
+    return result;
+  }
+  function rsaDecryptRaw(cipherBytes, n, d, modLen) {
+    const c = bufToBigInt(cipherBytes);
+    const m = modPow(c, d, n);
+    return bigIntToBuf(m, modLen);
+  }
+  function unpadPkcs1v15(em) {
+    if (em[0] !== 0x00 || em[1] !== 0x02) throw new Error('BAD_PKCS1');
+    let i = 2;
+    while (i < em.length && em[i] !== 0x00) i++;
+    if (i >= em.length) throw new Error('BAD_PKCS1');
+    return em.slice(i + 1);
+  }
+  async function mgf1(seed, maskLen) {
+    const hashLen = 20;
+    const rounds = Math.ceil(maskLen / hashLen);
+    const out = new Uint8Array(rounds * hashLen);
+    for (let counter = 0; counter < rounds; counter++) {
+      const c = new Uint8Array(4);
+      new DataView(c.buffer).setUint32(0, counter);
+      const h = await sha1(concatU8([seed, c]));
+      out.set(h, counter * hashLen);
+    }
+    return out.slice(0, maskLen);
+  }
+  async function unpadOaepSha1(em) {
+    const hashLen = 20;
+    if (em[0] !== 0x00) throw new Error('BAD_OAEP');
+    const maskedSeed = em.slice(1, 1 + hashLen);
+    const maskedDB = em.slice(1 + hashLen);
+    const seedMask = await mgf1(maskedDB, hashLen);
+    const seed = new Uint8Array(hashLen);
+    for (let i = 0; i < hashLen; i++) seed[i] = maskedSeed[i] ^ seedMask[i];
+    const dbMask = await mgf1(seed, maskedDB.length);
+    const db = new Uint8Array(maskedDB.length);
+    for (let i = 0; i < maskedDB.length; i++) db[i] = maskedDB[i] ^ dbMask[i];
+    let i = hashLen;
+    while (i < db.length && db[i] === 0x00) i++;
+    if (db[i] !== 0x01) throw new Error('BAD_OAEP');
+    return db.slice(i + 1);
+  }
+
+  function showResult(text, isError) {
+    resultCard.style.display = 'block';
+    resultBox.textContent = text;
+    resultBox.className = 'result ' + (isError ? 'err' : 'ok');
+    copyBtn.style.display = isError ? 'none' : 'inline-block';
+  }
+
+  function friendlyError(e) {
+    const msg = e && e.message || String(e);
+    if (msg === 'NOT_JKS') return 'This doesn\'t look like a JKS file (missing 0xFEEDFEED magic bytes). It may be PKCS12 format — see the troubleshooting notes below.';
+    if (msg === 'BAD_PASSWORD') return 'Integrity check failed — the keystore/key password or alias is incorrect for this file.';
+    if (msg === 'BAD_PKCS1' || msg === 'BAD_OAEP') return 'Decryption produced invalid padding. Try the other padding scheme, or double-check the ciphertext and alias.';
+    return 'Error: ' + msg;
+  }
+
+  decryptBtn.addEventListener('click', async () => {
+    resultCard.style.display = 'none';
+    if (!jksBytes) { showResult('Please choose a .jks keystore file first.', true); return; }
+    const storePass = document.getElementById('storePass').value;
+    const keyPass = document.getElementById('keyPass').value;
+    const alias = document.getElementById('alias').value.trim();
+    const cipherB64 = document.getElementById('cipherText').value.trim();
+    const paddingMode = document.getElementById('padding').value;
+
+    if (!cipherB64) { showResult('Please paste the encrypted password to decrypt.', true); return; }
+
+    decryptBtn.disabled = true;
+    decryptBtn.textContent = 'Decrypting…';
+    try {
+      const entries = parseJks(jksBytes);
+      const entry = entries.find(e => e.tag === 1 && e.alias === alias);
+      if (!entry) throw new Error('Alias "' + alias + '" not found as a private key entry in this keystore.');
+
+      const encPkInfo = extractEncryptedPrivateKeyInfo(entry.encryptedKey);
+      const pkcs8 = await jksDecryptPrivateKey(encPkInfo, utf16be(keyPass));
+      const { n, d, modLen } = parsePkcs8RsaPrivateKey(pkcs8);
+
+      const cipherBytes = base64ToBytes(cipherB64);
+      const em = rsaDecryptRaw(cipherBytes, n, d, modLen);
+
+      let plaintext = null, lastErr = null;
+      const tryOrder = paddingMode === 'oaep' ? ['oaep'] : paddingMode === 'pkcs1' ? ['pkcs1'] : ['pkcs1', 'oaep'];
+      for (const mode of tryOrder) {
+        try {
+          const bytes = mode === 'pkcs1' ? unpadPkcs1v15(em) : await unpadOaepSha1(em);
+          plaintext = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+          break;
+        } catch (e) { lastErr = e; }
+      }
+      if (plaintext === null) throw lastErr || new Error('BAD_PKCS1');
+
+      showResult(plaintext, false);
+    } catch (e) {
+      showResult(friendlyError(e), true);
+    } finally {
+      decryptBtn.disabled = false;
+      decryptBtn.textContent = 'Decrypt';
+    }
+  });
+})();
+</script>
